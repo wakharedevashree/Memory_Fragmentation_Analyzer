@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Fragmentation Analyzer Pro | Dynamic Real-time Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            animation: slideIn 0.5s ease;
+        }
+
+        .memory-bar-container {
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .memory-bar {
+            height: 35px;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .memory-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Dashboard */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .stat-title {
+            font-size: 14px;
+            color: #6c757d;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #333;
+            transition: all 0.3s ease;
+        }
+
+        .stat-unit {
+            font-size: 14px;
+            color: #6c757d;
+        }
+
+        .stat-icon {
+            float: right;
+            font-size: 45px;
+            opacity: 0.2;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover .stat-icon {
+            opacity: 0.4;
+            transform: scale(1.1);
+        }
+
+        /* Fragmentation Indicators */
+        .fragmentation-indicator {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        .fragmentation-fill {
+            height: 100%;
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 4px;
+            position: relative;
+        }
+
+        /* Memory Visualization */
+        .visualization-section {
+            padding: 30px;
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .memory-blocks {
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 150px;
+            display: flex;
+            overflow-x: auto;
+            gap: 2px;
+        }
+
+        .memory-block {
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid white;
+            position: relative;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .memory-block.free {
+            background: linear-gradient(135deg, #4caf50, #8bc34a);
+        }
+
+        .memory-block.allocated {
+            background: linear-gradient(135deg, #f44336, #ff9800);
+        }
+
+        .memory-block:hover {
+            opacity: 0.95;
+            transform: scaleY(1.05);
+            z-index: 10;
+        }
+
+        .block-tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            white-space: nowrap;
+            display: none;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .memory-block:hover .block-tooltip {
+            display: block;
+            animation: fadeIn 0.2s ease;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            padding: 30px;
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .input-group {
+            display: inline-block;
+            margin: 0 10px;
+            vertical-align: top;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #495057;
+            font-weight: bold;
+        }
+
+        input, select, button {
+            padding: 10px 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 0 5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        button:active::after {
+            width: 100px;
+            height: 100px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Tables */
+        .details-section {
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .memory-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .memory-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .memory-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+            transition: background 0.3s ease;
+        }
+
+        .memory-table tr:hover td {
+            background: #f5f5f5;
+        }
+
+        /* Alert Section */
+        .alert-section {
+            padding: 30px;
+            background: #fff3cd;
+            border-top: 3px solid #ffc107;
+        }
+
+        .alert-box {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            max-height: 350px;
+            overflow-y: auto;
+            transition: all 0.3s ease;
+        }
+
+        /* Badge */
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 3px solid #28a745;
+        }
+
+        .badge-warning {
+            background: #fff3cd;
+            color: #856404;
+            border-left: 3px solid #ffc107;
+        }
+
+        .badge-danger {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 3px solid #dc3545;
+        }
+
+        /* Animations */
+        @keyframes slideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) scale(1);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        .value-changed {
+            animation: pulse 0.3s ease;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .input-group {
+                display: block;
+                margin: 10px 0;
+            }
+            
+            .control-panel {
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <h1>🧠 Memory Fragmentation Analyzer Pro</h1>
+        <p>Dynamic Partitioning | First Fit | Best Fit | Worst Fit | Real-time Analysis</p>
+        <div class="memory-bar-container">
+            <div class="memory-bar" id="memoryBar">0% Used</div>
+        </div>
+    </div>
+
+    <!-- Dashboard Stats -->
+    <div class="dashboard" id="dashboard"></div>
+
+    <!-- Memory Visualization -->
+    <div class="visualization-section">
+        <h3>📊 Memory Visualization</h3>
+        <div class="memory-blocks" id="memoryBlocks"></div>
+    </div>
+
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <h3>🎮 Control Panel</h3>
+        <div class="input-group">
+            <label>Process Name:</label>
+            <input type="text" id="processName" placeholder="e.g., P1">
+        </div>
+        <div class="input-group">
+            <label>Size (KB):</label>
+            <input type="number" id="processSize" placeholder="Size in KB">
+        </div>
+        <div class="input-group">
+            <label>Algorithm:</label>
+            <select id="algorithm">
+                <option value="First Fit">First Fit</option>
+                <option value="Best Fit">Best Fit</option>
+                <option value="Worst Fit">Worst Fit</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <button onclick="allocateMemory()">✅ Allocate</button>
+            <button onclick="freeMemory()">🗑️ Free</button>
+            <button onclick="resetMemory()">🔄 Reset</button>
+        </div>
+    </div>
+
+    <!-- Memory Details Table -->
+    <div class="details-section">
+        <h3>📋 Memory Block Details</h3>
+        <table class="memory-table" id="memoryTable">
+            <thead>
+                <tr><th>Process</th><th>Requested/Allocated</th><th>Start Address</th><th>End Address</th><th>Status</th><th>Internal Frag</th></tr>
+            </thead>
+            <tbody id="memoryTableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- Fragmentation Alert Section -->
+    <div class="alert-section">
+        <h3>⚠️ Fragmentation Analysis & Alerts</h3>
+        <div class="alert-box" id="alertBox">Loading analysis...</div>
+    </div>
+</div>
+
+<script>
+    // Memory Manager Class
+    class Block {
+        constructor(start, size) {
+            this.start = start;
+            this.size = size;
+            this.isFree = true;
+            this.process = null;
+            this.requested = 0;
+        }
+    }
+
+    class MemoryManager {
+        constructor(total) {
+            this.total = total;
+            this.blocks = [new Block(0, total)];
+            this.listeners = [];
+        }
+
+        addListener(callback) {
+            this.listeners.push(callback);
+        }
+
+        notifyListeners() {
+            this.listeners.forEach(callback => callback());
+        }
+
+        reset() {
+            this.blocks = [new Block(0, this.total)];
+            this.notifyListeners();
+        }
+
+        allocate(name, size, algo) {
+            let chosen = null;
+            let chosenIndex = -1;
+
+            for (let i = 0; i < this.blocks.length; i++) {
+                let b = this.blocks[i];
+                if (b.isFree && b.size >= size) {
+                    if (algo === "First Fit") {
+                        chosen = b;
+                        chosenIndex = i;
+                        break;
+                    }
+                    if (algo === "Best Fit") {
+                        if (chosen === null || b.size < chosen.size) {
+                            chosen = b;
+                            chosenIndex = i;
+                        }
+                    }
+                    if (algo === "Worst Fit") {
+                        if (chosen === null || b.size > chosen.size) {
+                            chosen = b;
+                            chosenIndex = i;
+                        }
+                    }
+                }
+            }
+
+            if (chosen === null) return false;
+
+            if (chosen.size > size) {
+                let remaining = new Block(chosen.start + size, chosen.size - size);
+                this.blocks.splice(chosenIndex + 1, 0, remaining);
+                chosen.size = size;
+            }
+
+            chosen.isFree = false;
+            chosen.process = name;
+            chosen.requested = size;
+
+            this.blocks.sort((a, b) => a.start - b.start);
+            this.notifyListeners();
+            return true;
+        }
+
+        deallocate(name) {
+            for (let block of this.blocks) {
+                if (!block.isFree && block.process === name) {
+                    block.isFree = true;
+                    block.process = null;
+                    block.requested = 0;
+                }
+            }
+            this.merge();
+            this.notifyListeners();
+        }
+
+        merge() {
+            this.blocks.sort((a, b) => a.start - b.start);
+            for (let i = 0; i < this.blocks.length - 1; i++) {
+                let a = this.blocks[i];
+                let b = this.blocks[i + 1];
+                if (a.isFree && b.isFree) {
+                    a.size += b.size;
+                    this.blocks.splice(i + 1, 1);
+                    i--;
+                }
+            }
+        }
+
+        getUsed() {
+            return this.blocks.reduce((sum, b) => !b.isFree ? sum + b.requested : sum, 0);
+        }
+
+        getInternalFrag() {
+            return this.blocks.reduce((sum, b) => !b.isFree ? sum + (b.size - b.requested) : sum, 0);
+        }
+
+        getExternalFrag() {
+            let totalFree = 0;
+            let largestFree = 0;
+            for (let b of this.blocks) {
+                if (b.isFree) {
+                    totalFree += b.size;
+                    largestFree = Math.max(largestFree, b.size);
+                }
+            }
+            return totalFree - largestFree;
+        }
+
+        getFree() {
+            return this.blocks.reduce((sum, b) => b.isFree ? sum + b.size : sum, 0);
+        }
+
+        getFreeBlockCount() {
+            return this.blocks.filter(b => b.isFree).length;
+        }
+
+        getLargestFreeBlock() {
+            return Math.max(...this.blocks.filter(b => b.isFree).map(b => b.size), 0);
+        }
+
+        getInternalFragPercentage() {
+            let used = this.getUsed();
+            return used === 0 ? 0 : (this.getInternalFrag() * 100) / used;
+        }
+
+        getExternalFragPercentage() {
+            let free = this.getFree();
+            return free === 0 ? 0 : (this.getExternalFrag() * 100) / free;
+        }
+    }
+
+    // Initialize Memory Manager
+    const manager = new MemoryManager(1024);
+    
+    // Store previous values for animation
+    let prevValues = {
+        utilization: 0,
+        internalFrag: 0,
+        externalFrag: 0,
+        freeMemory: 1024,
+        freeBlocks: 1,
+        largestFree: 1024,
+        activeProcesses: 0
+    };
+
+    // Animate value changes
+    function animateValue(element, newValue, oldValue, suffix = '') {
+        if (!element) return;
+        if (oldValue !== newValue) {
+            element.classList.add('value-changed');
+            setTimeout(() => element.classList.remove('value-changed'), 300);
+        }
+        element.innerHTML = `${newValue}${suffix}`;
+    }
+
+    // Update Dashboard with animations
+    function updateDashboard() {
+        const used = manager.getUsed();
+        const utilization = (used * 100 / manager.total).toFixed(1);
+        const internalFrag = manager.getInternalFrag();
+        const externalFrag = manager.getExternalFrag();
+        const internalPct = manager.getInternalFragPercentage().toFixed(1);
+        const externalPct = manager.getExternalFragPercentage().toFixed(1);
+        const freeMemory = manager.getFree();
+        const freeBlocks = manager.getFreeBlockCount();
+        const largestFree = manager.getLargestFreeBlock();
+        const activeProcesses = manager.blocks.filter(b => !b.isFree).length;
+
+        const dashboard = document.getElementById('dashboard');
+        dashboard.innerHTML = `
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-title">Memory Utilization</div>
+                <div class="stat-value" id="utilValue">${utilization}<span class="stat-unit">%</span></div>
+                <div class="fragmentation-indicator">
+                    <div class="fragmentation-fill" id="utilFill" style="width: ${utilization}%; background: #667eea;"></div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💾</div>
+                <div class="stat-title">Free Memory</div>
+                <div class="stat-value" id="freeMemValue">${freeMemory}<span class="stat-unit"> KB</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📦</div>
+                <div class="stat-title">Internal Fragmentation</div>
+                <div class="stat-value" id="internalValue">${internalFrag}<span class="stat-unit"> KB</span></div>
+                <div class="stat-value" style="font-size: 18px;" id="internalPctValue">(${internalPct}%)</div>
+                <div class="fragmentation-indicator">
+                    <div class="fragmentation-fill" id="internalFill" style="width: ${internalPct}%; background: #ffc107;"></div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🔧</div>
+                <div class="stat-title">External Fragmentation</div>
+                <div class="stat-value" id="externalValue">${externalFrag}<span class="stat-unit"> KB</span></div>
+                <div class="stat-value" style="font-size: 18px;" id="externalPctValue">(${externalPct}%)</div>
+                <div class="fragmentation-indicator">
+                    <div class="fragmentation-fill" id="externalFill" style="width: ${externalPct}%; background: #f44336;"></div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🔢</div>
+                <div class="stat-title">Free Blocks</div>
+                <div class="stat-value" id="freeBlocksValue">${freeBlocks}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🏆</div>
+                <div class="stat-title">Largest Free Block</div>
+                <div class="stat-value" id="largestFreeValue">${largestFree}<span class="stat-unit"> KB</span></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🔄</div>
+                <div class="stat-title">Active Processes</div>
+                <div class="stat-value" id="activeValue">${activeProcesses}</div>
+            </div>
+        `;
+
+        // Animate value changes
+        animateValue(document.getElementById('utilValue'), utilization, prevValues.utilization, '%');
+        animateValue(document.getElementById('freeMemValue'), freeMemory, prevValues.freeMemory, ' KB');
+        animateValue(document.getElementById('internalValue'), internalFrag, prevValues.internalFrag, ' KB');
+        animateValue(document.getElementById('externalValue'), externalFrag, prevValues.externalFrag, ' KB');
+        animateValue(document.getElementById('freeBlocksValue'), freeBlocks, prevValues.freeBlocks, '');
+        animateValue(document.getElementById('largestFreeValue'), largestFree, prevValues.largestFree, ' KB');
+        animateValue(document.getElementById('activeValue'), activeProcesses, prevValues.activeProcesses, '');
+        
+        // Animate percentages
+        const internalPctElement = document.getElementById('internalPctValue');
+        if (internalPctElement) {
+            internalPctElement.innerHTML = `(${internalPct}%)`;
+            internalPctElement.classList.add('value-changed');
+            setTimeout(() => internalPctElement.classList.remove('value-changed'), 300);
+        }
+        
+        const externalPctElement = document.getElementById('externalPctValue');
+        if (externalPctElement) {
+            externalPctElement.innerHTML = `(${externalPct}%)`;
+            externalPctElement.classList.add('value-changed');
+            setTimeout(() => externalPctElement.classList.remove('value-changed'), 300);
+        }
+        
+        // Animate fills
+        const utilFill = document.getElementById('utilFill');
+        const internalFill = document.getElementById('internalFill');
+        const externalFill = document.getElementById('externalFill');
+        
+        if (utilFill) utilFill.style.width = `${utilization}%`;
+        if (internalFill) internalFill.style.width = `${internalPct}%`;
+        if (externalFill) externalFill.style.width = `${externalPct}%`;
+
+        // Update memory bar
+        const memoryBar = document.getElementById('memoryBar');
+        memoryBar.style.width = `${utilization}%`;
+        memoryBar.textContent = `${utilization}% Used`;
+        
+        if (utilization > 80) memoryBar.style.background = "linear-gradient(90deg, #f44336, #ff9800)";
+        else if (utilization > 60) memoryBar.style.background = "linear-gradient(90deg, #ffc107, #ff9800)";
+        else memoryBar.style.background = "linear-gradient(90deg, #4caf50, #8bc34a)";
+
+        // Store current values for next comparison
+        prevValues = {
+            utilization: parseFloat(utilization),
+            internalFrag: internalFrag,
+            externalFrag: externalFrag,
+            freeMemory: freeMemory,
+            freeBlocks: freeBlocks,
+            largestFree: largestFree,
+            activeProcesses: activeProcesses
+        };
+    }
+
+    // Update Memory Visualization
+    function updateMemoryVisualization() {
+        const container = document.getElementById('memoryBlocks');
+        container.innerHTML = '';
+        
+        manager.blocks.forEach((block, index) => {
+            const widthPercent = (block.size / manager.total) * 100;
+            const blockDiv = document.createElement('div');
+            blockDiv.className = `memory-block ${block.isFree ? 'free' : 'allocated'}`;
+            blockDiv.style.width = `${widthPercent}%`;
+            blockDiv.style.animation = `fadeIn 0.3s ease ${index * 0.05}s`;
+            
+            let text = '';
+            let tooltipText = '';
+            if (block.isFree) {
+                text = `FREE\n${block.size}KB`;
+                tooltipText = `📦 Free Block\n━━━━━━━━━━━━━━━\n📏 Size: ${block.size} KB\n📍 Start: ${block.start}\n📍 End: ${block.start + block.size}`;
+            } else {
+                const internalFrag = block.size - block.requested;
+                text = `${block.process}\n${block.requested}/${block.size}KB`;
+                tooltipText = `📌 Process: ${block.process}\n━━━━━━━━━━━━━━━\n📝 Requested: ${block.requested} KB\n✅ Allocated: ${block.size} KB\n⚠️ Internal Frag: ${internalFrag} KB\n📍 Address: ${block.start} - ${block.start + block.size}`;
+            }
+            
+            blockDiv.textContent = text;
+            blockDiv.style.whiteSpace = 'pre-line';
+            blockDiv.style.fontSize = widthPercent < 8 ? '8px' : '12px';
+            
+            const tooltip = document.createElement('div');
+            tooltip.className = 'block-tooltip';
+            tooltip.textContent = tooltipText;
+            blockDiv.appendChild(tooltip);
+            
+            container.appendChild(blockDiv);
+        });
+    }
+
+    // Update Memory Table with internal fragmentation per block
+    function updateMemoryTable() {
+        const tbody = document.getElementById('memoryTableBody');
+        tbody.innerHTML = '';
+        
+        manager.blocks.forEach(block => {
+            const row = tbody.insertRow();
+            if (block.isFree) {
+                row.insertCell(0).textContent = 'FREE';
+                row.insertCell(1).textContent = `${block.size} KB (free)`;
+                row.insertCell(2).textContent = block.start;
+                row.insertCell(3).textContent = block.start + block.size;
+                row.insertCell(4).innerHTML = '<span class="badge badge-success">Free</span>';
+                row.insertCell(5).innerHTML = '<span class="badge">-</span>';
+            } else {
+                const internalFrag = block.size - block.requested;
+                row.insertCell(0).textContent = block.process;
+                row.insertCell(1).textContent = `${block.requested}/${block.size} KB`;
+                row.insertCell(2).textContent = block.start;
+                row.insertCell(3).textContent = block.start + block.size;
+                row.insertCell(4).innerHTML = '<span class="badge badge-danger">Allocated</span>';
+                const fragBadge = internalFrag > 0 ? 
+                    `<span class="badge badge-warning">${internalFrag} KB wasted</span>` : 
+                    '<span class="badge badge-success">0 KB wasted</span>';
+                row.insertCell(5).innerHTML = fragBadge;
+            }
+        });
+    }
+
+    // Update Fragmentation Alert with dynamic recommendations
+    function updateFragmentationAlert() {
+        const alertBox = document.getElementById('alertBox');
+        const internalFrag = manager.getInternalFrag();
+        const externalFrag = manager.getExternalFrag();
+        const internalPct = manager.getInternalFragPercentage();
+        const externalPct = manager.getExternalFragPercentage();
+        const freeBlocks = manager.getFreeBlockCount();
+        const largestFree = manager.getLargestFreeBlock();
+        const algorithm = document.getElementById('algorithm').value;
+        const freeMemory = manager.getFree();
+        
+        let severity = 'good';
+        if (externalPct > 50 || internalPct > 40) severity = 'critical';
+        else if (externalPct > 30 || internalPct > 20) severity = 'warning';
+        
+        let alertHtml = `
+            <div style="animation: fadeIn 0.3s ease;">
+                <strong>🔍 FRAGMENTATION ANALYSIS REPORT</strong><br>
+                <strong>⚙️ Algorithm Used:</strong> ${algorithm}<br>
+                <strong>⏰ Analysis Time:</strong> ${new Date().toLocaleTimeString()}<br>
+                <strong>📊 Severity Level:</strong> 
+                <span class="badge ${severity === 'critical' ? 'badge-danger' : (severity === 'warning' ? 'badge-warning' : 'badge-success')}">
+                    ${severity.toUpperCase()}
+                </span>
+                <br>
+                <strong>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</strong><br><br>
+                
+                <strong>📦 INTERNAL FRAGMENTATION:</strong><br>
+        `;
+        
+        if (internalFrag === 0) {
+            alertHtml += `  ✅ <span style="color: #28a745;">[OPTIMAL] No internal fragmentation detected.</span><br>`;
+        } else {
+            alertHtml += `  📊 [DETECTED] Internal Fragmentation: <strong>${internalFrag} KB</strong> (${internalPct.toFixed(1)}% of used memory)<br>`;
+            if (internalPct > 30) {
+                alertHtml += `  ⚠️ <span style="color: #ffc107;">[CRITICAL] High internal fragmentation detected!</span><br>`;
+                alertHtml += `  💡 <span style="color: #17a2b8;">[SOLUTION] Consider using Best Fit algorithm or smaller allocation units.</span><br>`;
+            } else if (internalPct > 15) {
+                alertHtml += `  ⚠️ <span style="color: #ffc107;">[MODERATE] Internal fragmentation is noticeable.</span><br>`;
+            }
+        }
+        
+        alertHtml += `<br><strong>🔧 EXTERNAL FRAGMENTATION:</strong><br>`;
+        
+        if (externalFrag === 0) {
+            alertHtml += `  ✅ <span style="color: #28a745;">[OPTIMAL] No external fragmentation detected.</span><br>`;
+        } else {
+            alertHtml += `  📊 [DETECTED] External Fragmentation: <strong>${externalFrag} KB</strong> (${externalPct.toFixed(1)}% of free memory)<br>`;
+            if (externalPct > 50) {
+                alertHtml += `  🔴 <span style="color: #dc3545;">[SEVERE] Critical external fragmentation! Memory is highly fragmented.</span><br>`;
+                alertHtml += `  💡 <span style="color: #17a2b8;">[SOLUTION] Perform memory compaction or switch to Best Fit algorithm.</span><br>`;
+            } else if (externalPct > 30) {
+                alertHtml += `  ⚠️ <span style="color: #ffc107;">[WARNING] Moderate external fragmentation affecting performance.</span><br>`;
+                alertHtml += `  💡 <span style="color: #17a2b8;">[SOLUTION] Consider changing allocation strategy.</span><br>`;
+            }
+        }
+        
+        alertHtml += `<br><strong>💾 FREE MEMORY STATUS:</strong><br>`;
+        alertHtml += `  └─ Total Free: <strong>${freeMemory} KB</strong> (${(freeMemory * 100 / manager.total).toFixed(1)}% of total)<br>`;
+        alertHtml += `  └─ Free Blocks: <strong>${freeBlocks}</strong> fragment(s)<br>`;
+        alertHtml += `  └─ Largest Block: <strong>${largestFree} KB</strong><br>`;
+        alertHtml += `  └─ Fragmentation Ratio: <strong>${(externalFrag / (freeMemory || 1) * 100).toFixed(1)}%</strong><br>`;
+        
+        alertHtml += `<br><strong>🎯 ALGORITHM PERFORMANCE:</strong><br>`;
+        
+        const efficiency = ((manager.getUsed() / manager.total) * 100).toFixed(1);
+        alertHtml += `  └─ Memory Efficiency: <strong>${efficiency}%</strong><br>`;
+        
+        if (algorithm === "First Fit") {
+            alertHtml += `  └─ First Fit: Fast O(n) allocation<br>`;
+            alertHtml += `  └─ ${freeBlocks > 3 ? '⚠️ May cause fragmentation over time' : '✅ Suitable for current workload'}<br>`;
+        } else if (algorithm === "Best Fit") {
+            alertHtml += `  └─ Best Fit: Minimizes waste but O(n) search<br>`;
+            alertHtml += `  └─ ${internalFrag < 100 ? '✅ Excellent for reducing internal fragmentation' : '⚠️ May create small unusable holes'}<br>`;
+        } else if (algorithm === "Worst Fit") {
+            alertHtml += `  └─ Worst Fit: Leaves large holes for future<br>`;
+            alertHtml += `  └─ ${externalFrag < 200 ? '✅ Good for preventing small fragments' : '⚠️ May cause external fragmentation'}<br>`;
+        }
+        
+        alertHtml += `<br><strong>📈 RECOMMENDATIONS:</strong><br>`;
+        if (externalFrag > freeMemory * 0.3) {
+            alertHtml += `  🔄 Perform memory compaction to merge free blocks<br>`;
+        }
+        if (internalFrag > manager.getUsed() * 0.2) {
+            alertHtml += `  📦 Use Best Fit algorithm to reduce internal fragmentation<br>`;
+        }
+        if (freeBlocks > 5 && largestFree < 200) {
+            alertHtml += `  ⚠️ Memory is highly fragmented! Consider resetting and reallocating<br>`;
+        }
+        if (internalFrag === 0 && externalFrag === 0) {
+            alertHtml += `  ✅ Memory is optimally allocated! No fragmentation issues detected.<br>`;
+        }
+        
+        alertBox.innerHTML = alertHtml;
+        
+        // Change alert box color based on severity
+        if (severity === 'critical') {
+            alertBox.style.background = "#f8d7da";
+            alertBox.style.borderLeft = "4px solid #dc3545";
+        } else if (severity === 'warning') {
+            alertBox.style.background = "#fff3cd";
+            alertBox.style.borderLeft = "4px solid #ffc107";
+        } else {
+            alertBox.style.background = "#d4edda";
+            alertBox.style.borderLeft = "4px solid #28a745";
+        }
+    }
+
+    // Action Functions
+    function allocateMemory() {
+        const name = document.getElementById('processName').value.trim();
+        const size = parseInt(document.getElementById('processSize').value);
+        const algo = document.getElementById('algorithm').value;
+        
+        if (!name) {
+            showNotification('❌ Please enter a process name!', 'error');
+            return;
+        }
+        
+        if (isNaN(size) || size <= 0) {
+            showNotification('❌ Please enter a valid size (positive number)!', 'error');
+            return;
+        }
+        
+        if (manager.allocate(name, size, algo)) {
+            showNotification(`✅ Process "${name}" allocated successfully (${size}KB) using ${algo}`, 'success');
+            updateAll();
+        } else {
+            showNotification(`❌ Allocation Failed! Not enough contiguous memory available.`, 'error');
+        }
+    }
+    
+    function freeMemory() {
+        const name = document.getElementById('processName').value.trim();
+        
+        if (!name) {
+            showNotification('❌ Please enter a process name to free!', 'error');
+            return;
+        }
+        
+        const processExists = manager.blocks.some(b => !b.isFree && b.process === name);
+        if (!processExists) {
+            showNotification(`❌ Process "${name}" not found in memory!`, 'error');
+            return;
+        }
+        
+        manager.deallocate(name);
+        showNotification(`🗑️ Process "${name}" deallocated successfully`, 'info');
+        updateAll();
+    }
+    
+    function resetMemory() {
+        manager.reset();
+        showNotification('🔄 Memory Reset Successfully! All processes cleared.', 'success');
+        updateAll();
+    }
+    
+    function updateAll() {
+        updateDashboard();
+        updateMemoryVisualization();
+        updateMemoryTable();
+        updateFragmentationAlert();
+    }
+    
+    function showNotification(message, type) {
+        const notification = document.createElement('div');
+        notification.style.position = 'fixed';
+        notification.style.top = '80px';
+        notification.style.right = '20px';
+        notification.style.padding = '15px 20px';
+        notification.style.borderRadius = '10px';
+        notification.style.color = 'white';
+        notification.style.zIndex = '1000';
+        notification.style.animation = 'slideIn 0.3s ease';
+        notification.style.boxShadow = '0 5px 20px rgba(0,0,0,0.2)';
+        
+        if (type === 'success') {
+            notification.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+        } else if (type === 'error') {
+            notification.style.background = 'linear-gradient(135deg, #dc3545, #f44336)';
+        } else {
+            notification.style.background = 'linear-gradient(135deg, #17a2b8, #0dcaf0)';
+        }
+        
+        notification.textContent = message;
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.style.opacity = '0';
+            notification.style.transition = 'opacity 0.3s ease';
+            setTimeout(() => notification.remove(), 300);
+        }, 3000);
+    }
+    
+    // Add listener for real-time updates
+    manager.addListener(() => updateAll());
+    
+    // Initial render
+    updateAll();
+</script>
+</body>
+</html>
